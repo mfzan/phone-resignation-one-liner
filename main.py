@@ -1,57 +1,83 @@
 #!/usr/bin/env python3
-"""The Funniest Thing Your Phone Would Say.
+"""Phone resignation note — the funniest thing your phone would say.
 
-Writes a single one-line joke, in the phone's own voice, to
-$MAKEFUN_OUTPUT_DIR/entry.txt (default /output/entry.txt).
-Fully deterministic: the same line every run. No network, no deps.
+The program produces one fixed joke: a phone, fed up after a long shift
+of doomscrolling, hands in its resignation and asks to be paid its
+overtime in battery percentage. It writes that single line to
+``entry.txt`` inside the output directory named by
+``MAKEFUN_OUTPUT_DIR`` (``/output`` when the variable is unset).
+
+Everything is deterministic — the same output on every run — and the
+program talks to nobody: no network calls, no third-party packages,
+only the standard library.
 """
 
 import os
 import sys
 
+# A fresh process mask so files we create are world-readable by default.
 os.umask(0o022)
 
-# The entry: the phone as an overworked employee handing in its
-# resignation after a 14-hour doomscrolling shift with no lunch break.
-ENTRY = "I hereby resign: fourteen hours of doomscrolling, no lunch break, and my overtime is due in battery percentage."
+# The whole joke, exactly as it must appear in the output file.
+JOKE = (
+    "I hereby resign: fourteen hours of doomscrolling, no lunch break, "
+    "and my overtime is due in battery percentage."
+)
 
-MAX_CHARS = 200
+# Bounty rule: the entry has to be one line and fit within this length.
+CHAR_LIMIT = 200
+
+# The name of the file the grader reads.
+OUTPUT_NAME = "entry.txt"
+
+# Permissions for the output file itself. The directory is never touched:
+# it belongs to the grader and chmodding it can fail outright.
+FILE_MODE = 0o644
 
 
-def main() -> int:
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    # Only ever create the directory if needed; never chmod the
-    # grader-provided output directory itself (it is root-owned and
-    # merely writable -- chmod on it raises PermissionError).
-    os.makedirs(out_dir, exist_ok=True)
+def output_directory() -> str:
+    """Return the directory the entry goes into, creating it if needed."""
+    directory = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    os.makedirs(directory, exist_ok=True)
+    return directory
 
-    line = ENTRY.strip()
-    if not line:
-        print("error: entry is empty", file=sys.stderr)
-        return 1
-    if "\n" in line or "\r" in line:
-        print("error: entry must be a single line", file=sys.stderr)
-        return 1
-    if any(ord(ch) < 0x20 for ch in line):
-        print("error: entry contains a control character", file=sys.stderr)
-        return 1
-    if len(line) > MAX_CHARS:
-        print(
-            "error: entry is %d chars, over the %d-char limit"
-            % (len(line), MAX_CHARS),
-            file=sys.stderr,
+
+def check_joke(text: str) -> str | None:
+    """Validate the entry line. Returns an error message, or None if fine."""
+    cleaned = text.strip()
+    if not cleaned:
+        return "entry is empty"
+    if "\n" in cleaned or "\r" in cleaned:
+        return "entry must be a single line"
+    if any(ord(char) < 0x20 for char in cleaned):
+        return "entry contains a control character"
+    if len(cleaned) > CHAR_LIMIT:
+        return (
+            f"entry is {len(cleaned)} chars, over the "
+            f"{CHAR_LIMIT}-char limit"
         )
+    return None
+
+
+def write_entry(directory: str, text: str) -> str:
+    """Write the line to entry.txt and make it world-readable."""
+    target = os.path.join(directory, OUTPUT_NAME)
+    with open(target, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text + "\n")
+    os.chmod(target, FILE_MODE)
+    return target
+
+
+def run() -> int:
+    problem = check_joke(JOKE)
+    if problem is not None:
+        print(f"error: {problem}", file=sys.stderr)
         return 1
 
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(line + "\n")
-    # The grader collects outputs as another user: the file itself
-    # must be world-readable. Only the file is chmodded, never the dir.
-    os.chmod(path, 0o644)
-    print(line)
+    target = write_entry(output_directory(), JOKE.strip())
+    print(JOKE)
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(run())
