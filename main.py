@@ -12,8 +12,8 @@ import sys
 os.umask(0o022)
 
 # The entry: the phone as an overworked employee handing in its
-# resignation after a 14-hour doomscrolling shift.
-ENTRY = "I hereby resign: I've watched you scroll for 14 hours straight, and I demand my overtime be paid in battery percentage."
+# resignation after a 14-hour doomscrolling shift with no lunch break.
+ENTRY = "I hereby resign: fourteen hours of doomscrolling, no lunch break, and my overtime is due in battery percentage."
 
 MAX_CHARS = 200
 
